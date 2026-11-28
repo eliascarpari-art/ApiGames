@@ -41,7 +41,6 @@ class GameImage extends StatelessWidget {
   }
 }
 
-// Coração de favorito (usado no card e na página de detalhes)
 class FavoriteButton extends StatelessWidget {
   const FavoriteButton({
     super.key,
@@ -69,7 +68,6 @@ class FavoriteButton extends StatelessWidget {
   }
 }
 
-// Card de um jogo
 class GameCard extends StatelessWidget {
   const GameCard({
     super.key,

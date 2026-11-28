@@ -1,39 +1,22 @@
+
 import 'package:flutter/material.dart';
 
 import '../components/game_card.dart';
 import '../model/character.dart';
 import '../service/gameService.dart';
-import '../components/game_card.dart';
+import 'favorite_page.dart';
 import 'game_detail.dart';
 
-// valor enviado para a API -> texto mostrado na tela
-const Map<String, String> sortOptions = {
-  'relevance': 'Relevância',
-  'popularity': 'Popularidade',
-  'release-date': 'Mais recentes',
-  'alphabetical': 'Ordem alfabética',
-};
-
-const Map<String, String> platformOptions = {
-  'all': 'Todas as plataformas',
-  'pc': 'PC (Windows)',
-  'browser': 'Navegador',
-};
-
-// tags aceitas pela API (parâmetro category / tag)
-const List<String> tagOptions = [
+const List<String> categories = [
   'mmorpg',
   'shooter',
   'strategy',
   'moba',
   'racing',
   'sports',
-  'social',
   'sandbox',
   'open-world',
   'survival',
-  'pvp',
-  'pve',
   'zombie',
   'anime',
   'fantasy',
@@ -43,10 +26,6 @@ const List<String> tagOptions = [
   'battle-royale',
   'card',
   'horror',
-  'mmofps',
-  'tower-defense',
-  '3d',
-  '2d',
 ];
 
 class MyHomePage extends StatefulWidget {
@@ -59,20 +38,17 @@ class MyHomePage extends StatefulWidget {
 }
 
 class _MyHomePageState extends State<MyHomePage> {
-  int selectedIndex = 0;
-
   final TextEditingController searchController = TextEditingController();
   final GameService service = GameService();
+  String selectedSort = 'relevance';
 
   List<Character> games = [];
+
   bool isLoading = true;
   String errorMessage = '';
 
-
   String selectedPlatform = 'all';
-  String selectedSort = 'relevance';
-  final Set<String> selectedTags = {};
-
+  String? selectedCategory;
 
   final Map<int, Character> favorites = {};
 
@@ -89,6 +65,15 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
 
+  Future<void> ordenarJogos(String sort) async {
+    setState(() {
+      selectedSort = sort;
+    });
+
+    carregarGames();
+  }
+
+
   Future<void> carregarGames() async {
     setState(() {
       isLoading = true;
@@ -96,31 +81,92 @@ class _MyHomePageState extends State<MyHomePage> {
     });
 
     try {
-      final data = await service.getGames(
-        platform: selectedPlatform,
-        tags: selectedTags.toList(),
+      List<dynamic> data = await service.getGamesSorted(
         sortBy: selectedSort,
+        platform: selectedPlatform == 'all' ? null : selectedPlatform,
+        category: selectedCategory,
       );
-      games = data.map((json) => Character.fromJson(json)).toList();
+
+      List<Character> resultado = [];
+
+      for (var json in data) {
+        resultado.add(Character.fromJson(json));
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        games = resultado;
+        isLoading = false;
+      });
+
     } catch (e) {
-      errorMessage = 'Erro ao carregar jogos';
+      if (!mounted) return;
+
+      setState(() {
+        errorMessage = 'Erro ao carregar jogos.';
+        isLoading = false;
+      });
+
       print('Erro ao carregar jogos: $e');
     }
-
-    if (!mounted) return;
-
-    setState(() {
-      isLoading = false;
-    });
   }
 
 
+  void selecionarCategoria(String category) {
+    setState(() {
+      if (selectedCategory == category) {
+        selectedCategory = null;
+      } else {
+        selectedCategory = category;
+      }
+    });
 
-  bool isFavorite(Character game) => favorites.containsKey(game.id);
+    carregarGames();
+  }
+
+
+  Color corCategoria(String category) {
+    if (selectedCategory == category) {
+      return Colors.blueAccent;
+    } else {
+      return const Color(0xFF252525);
+    }
+  }
+
+
+  Color corTextoCategoria(String category) {
+    if (selectedCategory == category) {
+      return Colors.white;
+    } else {
+      return Colors.grey;
+    }
+  }
+
+
+  List<Character> filteredGames() {
+    String pesquisa = searchController.text.toLowerCase();
+
+    List<Character> resultado = [];
+
+    for (var game in games) {
+      if (game.title.toLowerCase().contains(pesquisa)) {
+        resultado.add(game);
+      }
+    }
+
+    return resultado;
+  }
+
+
+  bool isFavorite(Character game) {
+    return favorites.containsKey(game.id);
+  }
+
 
   void toggleFavorite(Character game) {
     setState(() {
-      if (favorites.containsKey(game.id)) {
+      if (isFavorite(game)) {
         favorites.remove(game.id);
       } else {
         favorites[game.id] = game;
@@ -143,35 +189,27 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
 
-
-
-  List<Character> filteredGames() {
-    final query = searchController.text.toLowerCase();
-
-    return games
-        .where((game) => game.title.toLowerCase().contains(query))
-        .toList();
+  void openFavorites() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FavoritesPage(
+          favorites: favorites.values.toList(),
+          isFavorite: isFavorite,
+          onFavorite: toggleFavorite,
+          onTap: openDetails,
+        ),
+      ),
+    );
   }
-
-  bool get hasActiveFilters =>
-      selectedPlatform != 'all' ||
-          selectedSort != 'relevance' ||
-          selectedTags.isNotEmpty ||
-          searchController.text.isNotEmpty;
-
-  void clearFilters() {
-    selectedPlatform = 'all';
-    selectedSort = 'relevance';
-    selectedTags.clear();
-    searchController.clear();
-    carregarGames();
-  }
-
 
   @override
   Widget build(BuildContext context) {
+    List<Character> filtered = filteredGames();
+
     return Scaffold(
       backgroundColor: const Color(0xFF121212),
+
       appBar: AppBar(
         backgroundColor: const Color(0xFF1A1A1A),
         foregroundColor: Colors.white,
@@ -179,114 +217,191 @@ class _MyHomePageState extends State<MyHomePage> {
         title: Text(
           widget.title,
           style: const TextStyle(
-            fontSize: 24,
             fontWeight: FontWeight.bold,
           ),
         ),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.only(right: 16),
-            child: Icon(Icons.sports_esports, color: Colors.blueAccent),
-          ),
-        ],
       ),
-      body: selectedIndex == 0 ? buildHome() : buildFavorites(),
-      bottomNavigationBar: BottomNavigationBar(
-        backgroundColor: const Color(0xFF1A1A1A),
-        selectedItemColor: Colors.blueAccent,
-        unselectedItemColor: Colors.grey,
-        currentIndex: selectedIndex,
-        type: BottomNavigationBarType.fixed,
-        onTap: (index) {
-          setState(() {
-            selectedIndex = index;
-          });
-        },
-        items: [
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.home),
-            label: 'Início',
-          ),
-          BottomNavigationBarItem(
-            icon: Badge(
-              isLabelVisible: favorites.isNotEmpty,
-              label: Text('${favorites.length}'),
-              child: const Icon(Icons.favorite),
+
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+
+
+            TextField(
+              controller: searchController,
+              style: const TextStyle(color: Colors.white),
+              decoration: InputDecoration(
+                hintText: 'Procurar jogos...',
+                hintStyle: const TextStyle(color: Colors.grey),
+                prefixIcon: const Icon(
+                  Icons.search,
+                  color: Colors.grey,
+                ),
+                filled: true,
+                fillColor: const Color(0xFF252525),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+              onChanged: (value) {
+                setState(() {});
+              },
             ),
-            label: 'Favoritos',
-          ),
-        ],
-      ),
-    );
-  }
 
-  Widget buildHome() {
-    final filtered = filteredGames();
+            const SizedBox(height: 20),
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Explore jogos',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 16),
 
-          // Busca por título
-          TextField(
-            controller: searchController,
-            style: const TextStyle(color: Colors.white),
-            decoration: InputDecoration(
-              hintText: 'Pesquisar jogos...',
-              hintStyle: const TextStyle(color: Colors.grey),
-              prefixIcon: const Icon(Icons.search, color: Colors.grey),
-              filled: true,
-              fillColor: const Color(0xFF252525),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
+            const Text(
+              'Categorias',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
               ),
             ),
-            onChanged: (value) {
-              setState(() {});
-            },
-          ),
-          const SizedBox(height: 16),
 
-          // Tags (marque uma ou mais)
-          buildTagChips(),
-          const SizedBox(height: 12),
+            const SizedBox(height: 10),
 
-          // Plataforma + botão Ordenar
-          Row(
-            children: [
-              Expanded(child: buildPlatformDropdown()),
-              const SizedBox(width: 12),
-              buildSortButton(),
-            ],
-          ),
-          const SizedBox(height: 16),
+            SizedBox(
+              height: 42,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: categories.length,
+                separatorBuilder: (_, __) =>
+                const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  String category = categories[index];
+                  bool selected = selectedCategory == category;
 
-          if (isLoading)
-            const Padding(
-              padding: EdgeInsets.only(top: 60),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (errorMessage.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 60),
-              child: Center(
+                  return ChoiceChip(
+                    label: Text(category),
+                    selected: selected,
+                    showCheckmark: false,
+                    selectedColor: Colors.blueAccent,
+                    backgroundColor: corCategoria(category),
+                    labelStyle: TextStyle(
+                      color: corTextoCategoria(category),
+                    ),
+                    onSelected: (_) {
+                      selecionarCategoria(category);
+                    },
+                  );
+                },
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+
+            const Text(
+              'Plataforma',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+
+            const SizedBox(height: 10),
+
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFF252525),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: selectedPlatform,
+                  isExpanded: true,
+                  dropdownColor: const Color(0xFF252525),
+                  style: const TextStyle(color: Colors.white),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'all',
+                      child: Text('Todas as plataformas'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'pc',
+                      child: Text('PC'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'browser',
+                      child: Text('Navegador'),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() {
+                        selectedPlatform = value;
+                      });
+
+                      carregarGames();
+                    }
+                  },
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+
+            DropdownButton<String>(
+              value: selectedSort,
+              dropdownColor: const Color(0xFF1A1A1A),
+              style: const TextStyle(color: Colors.white),
+              items: const [
+                DropdownMenuItem(
+                  value: 'relevance',
+                  child: Text('Relevância'),
+                ),
+                DropdownMenuItem(
+                  value: 'alphabetical',
+                  child: Text('Ordem alfabética'),
+                ),
+                DropdownMenuItem(
+                  value: 'release-date',
+                  child: Text('Data de lançamento'),
+                ),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  ordenarJogos(value);
+                }
+              },
+            ),
+
+
+            const Text(
+              'Jogos disponíveis',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+
+            Expanded(
+              child: isLoading
+                  ? const Center(
+                child: CircularProgressIndicator(),
+              )
+                  : errorMessage.isNotEmpty
+                  ? Center(
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       errorMessage,
-                      style: const TextStyle(color: Colors.white),
+                      style: const TextStyle(
+                        color: Colors.white,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     ElevatedButton(
@@ -295,202 +410,32 @@ class _MyHomePageState extends State<MyHomePage> {
                     ),
                   ],
                 ),
-              ),
-            )
-          else ...[
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Jogos disponíveis',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 19,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      if (hasActiveFilters)
-                        TextButton(
-                          onPressed: clearFilters,
-                          child: const Text('Limpar'),
-                        ),
-                      Text(
-                        '${filtered.length} jogos',
-                        style: const TextStyle(color: Colors.grey),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              GameGrid(
+              )
+                  : GameGrid(
                 games: filtered,
                 isFavorite: isFavorite,
                 onTap: openDetails,
                 onFavorite: toggleFavorite,
-                emptyMessage: 'Nenhum jogo encontrado com esses filtros.',
-              ),
-            ],
-        ],
-      ),
-    );
-  }
-
-  Widget buildTagChips() {
-    return SizedBox(
-      height: 40,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: tagOptions.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final tag = tagOptions[index];
-          final selected = selectedTags.contains(tag);
-
-          return FilterChip(
-            label: Text(tag),
-            selected: selected,
-            showCheckmark: false,
-            selectedColor: Colors.blueAccent,
-            backgroundColor: const Color(0xFF252525),
-            side: BorderSide.none,
-            labelStyle: TextStyle(
-              color: selected ? Colors.white : Colors.grey,
-              fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-            ),
-            onSelected: (_) {
-              if (selected) {
-                selectedTags.remove(tag);
-              } else {
-                selectedTags.add(tag);
-              }
-              carregarGames();
-            },
-          );
-        },
-      ),
-    );
-  }
-
-  Widget buildPlatformDropdown() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF252525),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: selectedPlatform,
-          isExpanded: true,
-          dropdownColor: const Color(0xFF252525),
-          icon: const Icon(Icons.devices, color: Colors.grey, size: 20),
-          style: const TextStyle(color: Colors.white, fontSize: 14),
-          items: platformOptions.entries
-              .map(
-                (e) => DropdownMenuItem<String>(
-              value: e.key,
-              child: Text(e.value, overflow: TextOverflow.ellipsis),
-            ),
-          )
-              .toList(),
-          onChanged: (value) {
-            if (value != null) {
-              selectedPlatform = value;
-              carregarGames();
-            }
-          },
-        ),
-      ),
-    );
-  }
-
-  // Botão Ordenar: abre um menu e chama a API com o sort-by escolhido
-  Widget buildSortButton() {
-    return PopupMenuButton<String>(
-      color: const Color(0xFF252525),
-      onSelected: (value) {
-        selectedSort = value;
-        carregarGames();
-      },
-      itemBuilder: (context) {
-        return sortOptions.entries
-            .map(
-              (e) => PopupMenuItem<String>(
-            value: e.key,
-            child: Text(
-              e.value,
-              style: TextStyle(
-                color: e.key == selectedSort
-                    ? Colors.blueAccent
-                    : Colors.white,
-              ),
-            ),
-          ),
-        )
-            .toList();
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        decoration: BoxDecoration(
-          color: Colors.blueAccent,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.sort, color: Colors.white, size: 20),
-            SizedBox(width: 6),
-            Text(
-              'Ordenar',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
+                emptyMessage: 'Nenhum jogo encontrado.',
               ),
             ),
           ],
         ),
       ),
-    );
-  }
 
-  Widget buildFavorites() {
-    final list = favorites.values.toList();
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Seus favoritos',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              Text(
-                '${list.length} jogos',
-                style: const TextStyle(color: Colors.grey),
-              ),
-            ],
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.all(12),
+        child: ElevatedButton.icon(
+          onPressed: openFavorites,
+          icon: const Icon(Icons.favorite),
+          label: const Text('Meus Favoritos'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.blueAccent,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.all(14),
           ),
-          const SizedBox(height: 16),
-          GameGrid(
-            games: list,
-            isFavorite: isFavorite,
-            onTap: openDetails,
-            onFavorite: toggleFavorite,
-            emptyMessage:
-            'Você ainda não favoritou nenhum jogo.\nToque no coração de um card na tela Início.',
-          ),
-        ],
+        ),
       ),
     );
   }

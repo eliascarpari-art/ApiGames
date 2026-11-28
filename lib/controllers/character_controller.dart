@@ -1,7 +1,7 @@
 import 'package:get/get.dart';
 
 import '../model/character.dart';
-import '../service/gameService.dart'; // ajuste para o nome real do seu arquivo
+import '../service/gameService.dart';
 
 class CharacterController extends GetxController {
   final GameService service = GameService();
@@ -16,12 +16,13 @@ class CharacterController extends GetxController {
     loadGames();
   }
 
+
   Future<void> loadGames() async {
     try {
       isLoading.value = true;
       errorMessage.value = '';
 
-      final List<dynamic> data = await service.getGames();
+      final data = await service.getGames();
 
       games.assignAll(
         data.map((json) => Character.fromJson(json)).toList(),
