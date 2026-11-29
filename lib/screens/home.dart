@@ -40,15 +40,15 @@ class MyHomePage extends StatefulWidget {
 class _MyHomePageState extends State<MyHomePage> {
   final TextEditingController searchController = TextEditingController();
   final GameService service = GameService();
+
   String selectedSort = 'relevance';
+  String selectedPlatform = 'all';
+  String? selectedCategory;
 
   List<Character> games = [];
 
   bool isLoading = true;
   String errorMessage = '';
-
-  String selectedPlatform = 'all';
-  String? selectedCategory;
 
   final Map<int, Character> favorites = {};
 
@@ -64,7 +64,6 @@ class _MyHomePageState extends State<MyHomePage> {
     super.dispose();
   }
 
-
   Future<void> ordenarJogos(String sort) async {
     setState(() {
       selectedSort = sort;
@@ -72,7 +71,6 @@ class _MyHomePageState extends State<MyHomePage> {
 
     carregarGames();
   }
-
 
   Future<void> carregarGames() async {
     setState(() {
@@ -99,7 +97,6 @@ class _MyHomePageState extends State<MyHomePage> {
         games = resultado;
         isLoading = false;
       });
-
     } catch (e) {
       if (!mounted) return;
 
@@ -111,7 +108,6 @@ class _MyHomePageState extends State<MyHomePage> {
       print('Erro ao carregar jogos: $e');
     }
   }
-
 
   void selecionarCategoria(String category) {
     setState(() {
@@ -125,7 +121,6 @@ class _MyHomePageState extends State<MyHomePage> {
     carregarGames();
   }
 
-
   Color corCategoria(String category) {
     if (selectedCategory == category) {
       return Colors.blueAccent;
@@ -134,7 +129,6 @@ class _MyHomePageState extends State<MyHomePage> {
     }
   }
 
-
   Color corTextoCategoria(String category) {
     if (selectedCategory == category) {
       return Colors.white;
@@ -142,7 +136,6 @@ class _MyHomePageState extends State<MyHomePage> {
       return Colors.grey;
     }
   }
-
 
   List<Character> filteredGames() {
     String pesquisa = searchController.text.toLowerCase();
@@ -158,11 +151,9 @@ class _MyHomePageState extends State<MyHomePage> {
     return resultado;
   }
 
-
   bool isFavorite(Character game) {
     return favorites.containsKey(game.id);
   }
-
 
   void toggleFavorite(Character game) {
     setState(() {
@@ -173,7 +164,6 @@ class _MyHomePageState extends State<MyHomePage> {
       }
     });
   }
-
 
   void openDetails(Character game) {
     Navigator.push(
@@ -187,7 +177,6 @@ class _MyHomePageState extends State<MyHomePage> {
       ),
     );
   }
-
 
   void openFavorites() {
     Navigator.push(
@@ -222,207 +211,202 @@ class _MyHomePageState extends State<MyHomePage> {
         ),
       ),
 
-      body: Padding(
+      body: ListView(
         padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        children: [
 
-
-            TextField(
-              controller: searchController,
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                hintText: 'Procurar jogos...',
-                hintStyle: const TextStyle(color: Colors.grey),
-                prefixIcon: const Icon(
-                  Icons.search,
-                  color: Colors.grey,
-                ),
-                filled: true,
-                fillColor: const Color(0xFF252525),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
+          // Pesquisa
+          TextField(
+            controller: searchController,
+            style: const TextStyle(color: Colors.white),
+            decoration: InputDecoration(
+              hintText: 'Procurar jogos...',
+              hintStyle: const TextStyle(color: Colors.grey),
+              prefixIcon: const Icon(
+                Icons.search,
+                color: Colors.grey,
               ),
-              onChanged: (value) {
-                setState(() {});
+              filled: true,
+              fillColor: const Color(0xFF252525),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
+            ),
+            onChanged: (value) {
+              setState(() {});
+            },
+          ),
+
+          const SizedBox(height: 20),
+
+          // Categorias
+          const Text(
+            'Categorias',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+
+          const SizedBox(height: 10),
+
+          SizedBox(
+            height: 42,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: categories.length,
+              separatorBuilder: (_, __) =>
+                  const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                String category = categories[index];
+
+                return ChoiceChip(
+                  label: Text(category),
+                  selected: selectedCategory == category,
+                  showCheckmark: false,
+                  selectedColor: Colors.blueAccent,
+                  backgroundColor: corCategoria(category),
+                  labelStyle: TextStyle(
+                    color: corTextoCategoria(category),
+                  ),
+                  onSelected: (_) {
+                    selecionarCategoria(category);
+                  },
+                );
               },
             ),
+          ),
 
-            const SizedBox(height: 20),
+          const SizedBox(height: 20),
 
-
-            const Text(
-              'Categorias',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
+          // Plataforma
+          const Text(
+            'Plataforma',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
             ),
+          ),
 
-            const SizedBox(height: 10),
+          const SizedBox(height: 10),
 
-            SizedBox(
-              height: 42,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: categories.length,
-                separatorBuilder: (_, __) =>
-                const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  String category = categories[index];
-                  bool selected = selectedCategory == category;
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF252525),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: selectedPlatform,
+                isExpanded: true,
+                dropdownColor: const Color(0xFF252525),
+                style: const TextStyle(color: Colors.white),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'all',
+                    child: Text('Todas as plataformas'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'pc',
+                    child: Text('PC'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'browser',
+                    child: Text('Navegador'),
+                  ),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() {
+                      selectedPlatform = value;
+                    });
 
-                  return ChoiceChip(
-                    label: Text(category),
-                    selected: selected,
-                    showCheckmark: false,
-                    selectedColor: Colors.blueAccent,
-                    backgroundColor: corCategoria(category),
-                    labelStyle: TextStyle(
-                      color: corTextoCategoria(category),
-                    ),
-                    onSelected: (_) {
-                      selecionarCategoria(category);
-                    },
-                  );
+                    carregarGames();
+                  }
                 },
               ),
             ),
+          ),
 
-            const SizedBox(height: 20),
+          const SizedBox(height: 20),
 
-
-            const Text(
-              'Plataforma',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
+          // Ordenação
+          DropdownButton<String>(
+            value: selectedSort,
+            dropdownColor: const Color(0xFF1A1A1A),
+            style: const TextStyle(color: Colors.white),
+            items: const [
+              DropdownMenuItem(
+                value: 'relevance',
+                child: Text('Relevância'),
               ),
+              DropdownMenuItem(
+                value: 'alphabetical',
+                child: Text('Ordem alfabética'),
+              ),
+              DropdownMenuItem(
+                value: 'release-date',
+                child: Text('Data de lançamento'),
+              ),
+            ],
+            onChanged: (value) {
+              if (value != null) {
+                ordenarJogos(value);
+              }
+            },
+          ),
+
+          const SizedBox(height: 10),
+
+          // Jogos disponíveis
+          const Text(
+            'Jogos disponíveis',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
             ),
+          ),
 
-            const SizedBox(height: 10),
+          const SizedBox(height: 12),
 
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF252525),
-                borderRadius: BorderRadius.circular(12),
+          if (isLoading)
+            const SizedBox(
+              height: 200,
+              child: Center(
+                child: CircularProgressIndicator(),
               ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: selectedPlatform,
-                  isExpanded: true,
-                  dropdownColor: const Color(0xFF252525),
-                  style: const TextStyle(color: Colors.white),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'all',
-                      child: Text('Todas as plataformas'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'pc',
-                      child: Text('PC'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'browser',
-                      child: Text('Navegador'),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() {
-                        selectedPlatform = value;
-                      });
-
-                      carregarGames();
-                    }
-                  },
+            )
+          else if (errorMessage.isNotEmpty)
+            Column(
+              children: [
+                Text(
+                  errorMessage,
+                  style: const TextStyle(
+                    color: Colors.white,
+                  ),
                 ),
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-
-            DropdownButton<String>(
-              value: selectedSort,
-              dropdownColor: const Color(0xFF1A1A1A),
-              style: const TextStyle(color: Colors.white),
-              items: const [
-                DropdownMenuItem(
-                  value: 'relevance',
-                  child: Text('Relevância'),
-                ),
-                DropdownMenuItem(
-                  value: 'alphabetical',
-                  child: Text('Ordem alfabética'),
-                ),
-                DropdownMenuItem(
-                  value: 'release-date',
-                  child: Text('Data de lançamento'),
+                const SizedBox(height: 12),
+                ElevatedButton(
+                  onPressed: carregarGames,
+                  child: const Text('Tentar novamente'),
                 ),
               ],
-              onChanged: (value) {
-                if (value != null) {
-                  ordenarJogos(value);
-                }
-              },
+            )
+          else
+            GameGrid(
+              games: filtered,
+              isFavorite: isFavorite,
+              onTap: openDetails,
+              onFavorite: toggleFavorite,
+              emptyMessage: 'Nenhum jogo encontrado.',
             ),
-
-
-            const Text(
-              'Jogos disponíveis',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-
-            Expanded(
-              child: isLoading
-                  ? const Center(
-                child: CircularProgressIndicator(),
-              )
-                  : errorMessage.isNotEmpty
-                  ? Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      errorMessage,
-                      style: const TextStyle(
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    ElevatedButton(
-                      onPressed: carregarGames,
-                      child: const Text('Tentar novamente'),
-                    ),
-                  ],
-                ),
-              )
-                  : GameGrid(
-                games: filtered,
-                isFavorite: isFavorite,
-                onTap: openDetails,
-                onFavorite: toggleFavorite,
-                emptyMessage: 'Nenhum jogo encontrado.',
-              ),
-            ),
-          ],
-        ),
+        ],
       ),
-
 
       bottomNavigationBar: Padding(
         padding: const EdgeInsets.all(12),
